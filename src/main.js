@@ -1,4 +1,4 @@
-import { OCR } from 'runonweb/ocr';
+import { createWorker } from 'tesseract.js';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -108,32 +108,42 @@ document.addEventListener('paste', e => {
 });
 
 async function getEngine() {
-  // Keep one OCR instance alive and reuse its loaded model for every image/frame.
-  // The one-shot read() helper reloads and disposes the runtime on every call.
+  // One persistent Tesseract worker is shared by uploads and live scanning.
   if (engine) return engine;
   if (!enginePromise) {
     enginePromise = (async () => {
-      setStatus('Loading tiny OCR model once… first use needs internet');
-      const instance = new OCR({
-        size: 'tiny',
-        onProgress: info => {
-          const pct = Number.isFinite(info.progress) ? ` ${Math.round(info.progress * 100)}%` : '';
-          setStatus(`Loading OCR model: ${info.status || 'preparing'}${pct}`);
-        }
+      setStatus('Starting English OCR engine… first use downloads its language data');
+      const worker = await createWorker('eng', 1, {
+        logger: info => {
+          const pct = Number.isFinite(info.progress) ? ` · ${Math.round(info.progress * 100)}%` : '';
+          const labels = {
+            'loading tesseract core': 'Loading OCR engine',
+            'initializing tesseract': 'Initializing OCR',
+            'loading language traineddata': 'Downloading English language data',
+            'initializing api': 'Preparing English recognition',
+            'recognizing text': 'Recognizing text'
+          };
+          const label = labels[info.status] || info.status || 'Preparing OCR';
+          setStatus(label + pct);
+        },
+        errorHandler: error => setStatus('OCR worker error: ' + (error?.message || String(error))),
+        cacheMethod: 'write'
       });
-      try {
-        await instance.load();
-        engine = {
-          read: file => instance.read(file),
-          dispose: () => instance.dispose()
-        };
-        setStatus('OCR ready · model loaded once · on-device');
-        return engine;
-      } catch (error) {
-        instance.dispose();
-        throw error;
-      }
-    })().catch(error => { enginePromise = null; throw error; });
+      engine = {
+        read: async file => {
+          const result = await worker.recognize(file);
+          const data = result?.data || {};
+          return { text: data.text || '', lines: data.lines || [] };
+        },
+        dispose: () => worker.terminate()
+      };
+      setStatus('English OCR ready · on-device recognition');
+      return engine;
+    })().catch(error => {
+      enginePromise = null;
+      setStatus('OCR initialization failed: ' + (error?.message || String(error)));
+      throw error;
+    });
   }
   return enginePromise;
 }
