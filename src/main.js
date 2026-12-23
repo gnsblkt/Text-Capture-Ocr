@@ -12,7 +12,7 @@ app.innerHTML = `
 
   <section class="quick-actions">
     <label class="action-card upload" for="fileInput"><span class="action-icon">↥</span><strong>Upload images</strong><small>Multiple images · JPG, PNG, WEBP</small><em>Choose files</em></label>
-    <button class="action-card" id="cameraBtn"><span class="action-icon">⌗</span><strong>Live camera scan</strong><small>Point at text; detect it automatically</small><em>Start scanning</em></button>
+    <button class="action-card" id="cameraBtn"><span class="action-icon">⌗</span><strong>Camera capture</strong><small>Take a frame and extract copyable text</small><em>Open camera</em></button>
     <button class="action-card" id="screenBtn"><span class="action-icon">▤</span><strong>Live screen scan</strong><small>Scan a shared tab, window or display</small><em>Share and scan</em></button>
   </section>
   <input id="fileInput" type="file" accept="image/*" multiple hidden />
@@ -240,7 +240,7 @@ function appendLiveText(text) {
 async function liveTick() {
   if (!liveActive) return;
   liveFrame = requestAnimationFrame(liveTick);
-  if (livePaused || liveBusy || !liveStream || !engine || !liveVideoReady()) return;
+  if (liveKind === 'camera' || livePaused || liveBusy || !liveStream || !engine || !liveVideoReady()) return;
   if (Date.now() - (liveTick.lastRun || 0) < 2800) return;
   liveTick.lastRun = Date.now();
   liveBusy = true;
@@ -315,8 +315,8 @@ async function startLive(stream, kind) {
     video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, { once: true });
   });
   await getEngine();
-  $('scanMessage').textContent = kind === 'camera' ? 'Hold text inside the frame' : 'Keep the text visible in the shared screen';
-  $('liveDetected').textContent = 'Detecting text…';
+  $('scanMessage').textContent = kind === 'camera' ? 'Frame ready · tap Capture & extract' : 'Keep the text visible in the shared screen';
+  $('liveDetected').textContent = kind === 'camera' ? 'Camera ready. Position the text, then tap Capture & extract.' : 'Detecting text…';
   cancelAnimationFrame(liveFrame);
   liveTick();
   $('livePanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
