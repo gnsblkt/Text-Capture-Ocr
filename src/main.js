@@ -247,8 +247,9 @@ $('runBtn').addEventListener('click', async () => {
       $('progressBar').style.width = (i / queue.length * 100) + '%';
       try {
         const result = await ocr.read(item.file);
-        item.text = result.text || (result.lines || []).map(line => line.text).join('\n');
-        item.status = 'Done'; chunks.push(`===== ${item.file.name} =====\n${item.text}`);
+        item.text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
+        item.status = item.text ? 'Done' : 'No text';
+        chunks.push(`===== ${item.file.name} =====\n${item.text || '[No readable text detected. Try a sharper, brighter image with larger text.]'}`);
       } catch (error) { item.status = 'Error'; chunks.push(`===== ${item.file.name} =====\n[OCR failed: ${error.message}]`); }
       $('output').value = chunks.join('\n\n');
       $('resultMeta').textContent = `${i+1}/${queue.length} images processed`;
