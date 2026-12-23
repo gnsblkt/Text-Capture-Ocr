@@ -138,19 +138,40 @@ async function getEngine() {
   return enginePromise;
 }
 function makeTextFile(blob, name = 'scan.png') { return new File([blob], name, { type: blob.type || 'image/png' }); }
-async function resizeImageFile(file, maxSide = 1600) {
+async function resizeImageFile(file, maxSide = 1800) {
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size < 5 * 1024 * 1024) return file;
+    // Slightly enlarge phone screenshots with small text, while keeping memory use bounded.
+    const scale = Math.min(1.35, maxSide / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext('2d', { alpha: false });
+    const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     if (!ctx) throw new Error('Could not prepare this image on your device.');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .84));
-    if (!blob) throw new Error('Could not compress this image.');
+
+    // Normalize dark-mode screenshots (light text on dark background) for OCR models
+    // that perform better with the usual dark-text-on-light-paper polarity.
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = image.data;
+    let brightness = 0;
+    const sampleStep = 64;
+    for (let i = 0; i < pixels.length; i += sampleStep) {
+      brightness += (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]);
+    }
+    const sampleCount = Math.ceil(pixels.length / sampleStep);
+    const invert = brightness / sampleCount < 118;
+    for (let i = 0; i < pixels.length; i += 4) {
+      let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+      if (invert) gray = 255 - gray;
+      gray = Math.max(0, Math.min(255, (gray - 128) * 1.18 + 128));
+      pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
+    }
+    ctx.putImageData(image, 0, 0);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .9));
+    if (!blob) throw new Error('Could not prepare this image for OCR.');
     return makeTextFile(blob, file.name.replace(/\\.[^.]+$/, '') + '.jpg');
   } finally { bitmap.close(); }
 }
