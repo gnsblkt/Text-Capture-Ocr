@@ -28,7 +28,7 @@ app.innerHTML = `
     <div class="section-head"><div><div class="eyebrow">BATCH WORKSPACE</div><h2>Images to process <span id="queueCount" class="count">0</span></h2></div><button id="clearBtn" class="text-btn">Clear all</button></div>
     <div id="dropZone" class="drop-zone"><div class="empty-art">▧</div><strong>Drop images here or paste from clipboard</strong><p>Process many images in one queue, one at a time to protect device memory.</p><label for="fileInput" class="browse-link">Browse images</label></div>
     <div id="queue" class="queue"></div>
-    <div class="run-row"><div class="engine-note"><i class="live-dot"></i><span id="engineStatus">Compact OCR model · loads on first scan</span></div><button id="runBtn" class="primary-btn" disabled>Extract text <span>→</span></button></div>
+    <div class="run-row"><div class="engine-note"><i class="live-dot"></i><span id="engineStatus">Compact OCR model · loads on first scan</span></div><button id="engineTestBtn" class="secondary-btn" type="button">Test OCR engine</button><button id="runBtn" class="primary-btn" disabled>Extract text <span>→</span></button></div>
     <div id="progressWrap" class="progress-wrap" hidden><div class="progress-meta"><span id="progressLabel">Preparing OCR…</span><span id="progressPct">0%</span></div><div class="progress-track"><div id="progressBar"></div></div></div>
   </section>
 
@@ -148,6 +148,36 @@ async function getEngine() {
   return enginePromise;
 }
 function makeTextFile(blob, name = 'scan.png') { return new File([blob], name, { type: blob.type || 'image/png' }); }
+async function runEngineSelfTest() {
+  const button = $('engineTestBtn');
+  button.disabled = true;
+  try {
+    setStatus('Running built-in OCR self-test…');
+    const ocr = await getEngine();
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 260;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas is unavailable in this browser.');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 76px Arial, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TEXT CAPTURE OCR TEST 12345', 36, 130);
+    const result = await ocr.read(canvas);
+    const detected = normalize(result.text || '');
+    const passed = detected.includes('text capture') && detected.includes('12345');
+    setStatus(passed ? 'Self-test passed · English OCR is working' : 'Self-test failed · OCR returned: ' + (result.text.trim() || 'empty text'));
+    toast(passed ? 'OCR engine test passed' : 'OCR engine test failed — see status');
+  } catch (error) {
+    setStatus('Self-test error: ' + (error?.message || String(error)));
+    toast('OCR engine test failed: ' + (error?.message || 'unknown error'));
+  } finally {
+    button.disabled = false;
+  }
+}
+$('engineTestBtn').addEventListener('click', runEngineSelfTest);
 async function resizeImageFile(file, maxSide = 1800) {
   const bitmap = await createImageBitmap(file);
   try {
