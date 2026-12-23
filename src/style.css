@@ -120,3 +120,14 @@ button:focus-visible,a:focus-visible,label:focus-visible{outline:2px solid var(-
   .run-row{align-items:flex-start;flex-direction:column}.run-row .primary-btn{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* One-tap still capture from the live camera; the frame is OCR-processed in memory. */
+.capture-controls{flex-wrap:wrap}
+.capture-btn{white-space:nowrap}
+.capture-controls .primary-btn{padding:9px 12px;font-size:10px}
+.capture-controls button:disabled{opacity:.45;cursor:wait}
+@media(max-width:760px){
+  .capture-controls{display:grid;grid-template-columns:1fr 1fr}
+  .capture-controls .primary-btn{grid-column:1/-1;width:100%;min-height:44px}
+  .capture-controls .secondary-btn,.capture-controls .danger-btn{min-height:40px}
+}
