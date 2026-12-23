@@ -41,7 +41,6 @@ app.innerHTML = `
   <section class="offline-note"><span>◉</span><div><b>Works offline after setup</b><p>Open this app once while online and load the OCR model. The app shell and downloaded model can then be reused offline where browser storage permits.</p></div></section>
   <footer><span>TEXT CAPTURE OCR</span><span>Local-first · No account · No image uploads</span></footer>
 </main>
-<div class="modal" id="cameraModal" hidden><div class="modal-card"><div class="modal-head"><h3>Live camera scanner</h3><button id="closeCamera" aria-label="Close">×</button></div><p class="modal-intro">Allow camera access. The scanner checks frames on your device and adds stable text automatically.</p><video id="cameraVideo" autoplay playsinline muted></video><div class="modal-actions"><button id="startCameraLive" class="primary-btn">Start live scan</button></div><p id="cameraError" class="error"></p></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 `;
 
@@ -172,14 +171,16 @@ async function startLive(stream, kind) {
   liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
   lastCandidate = ''; stableCount = 0; liveTick.lastRun = 0;
   $('liveVideo').srcObject = stream;
-  await $('liveVideo').play();
   $('livePanel').hidden = false;
   $('liveTitle').textContent = kind === 'camera' ? 'Live camera scan' : 'Live screen scan';
-  $('scanMessage').textContent = kind === 'camera' ? 'Hold text inside the frame' : 'Keep the text visible in the shared screen';
+  $('scanMessage').textContent = 'Loading OCR engine… keep the text in view';
   $('pauseLive').textContent = 'Pause scan';
-  $('liveDetected').textContent = 'Detecting text…';
+  $('liveDetected').textContent = 'Preparing on-device scanner…';
   $('resultsSection').hidden = false;
+  await $('liveVideo').play();
   await getEngine();
+  $('scanMessage').textContent = kind === 'camera' ? 'Hold text inside the frame' : 'Keep the text visible in the shared screen';
+  $('liveDetected').textContent = 'Detecting text…';
   cancelAnimationFrame(liveFrame);
   liveTick();
   $('livePanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -191,21 +192,22 @@ async function stopLive() {
   liveStream = null;
   $('liveVideo').srcObject = null;
   $('livePanel').hidden = true;
-  if (liveKind === 'camera') $('cameraModal').hidden = true;
   setStatus('Live scanner stopped · extracted text is preserved');
 }
 $('cameraBtn').addEventListener('click', async () => {
-  $('cameraModal').hidden = false; $('cameraError').textContent = '';
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Camera access is not supported here. Try a modern browser over HTTPS.');
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-    await startLive(stream, 'camera');
-    $('cameraModal').hidden = true;
+    try { await startLive(stream, 'camera'); }
+    catch (error) {
+      stream.getTracks().forEach(track => track.stop());
+      $('livePanel').hidden = true;
+      throw error;
+    }
   } catch (error) {
-    $('cameraError').textContent = error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in browser settings.' : 'Camera unavailable: ' + error.message;
+    toast(error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in browser settings.' : 'Camera unavailable: ' + error.message);
   }
 });
-$('closeCamera').addEventListener('click', () => { if (liveStream) stopLive(); else $('cameraModal').hidden = true; });
-$('startCameraLive').addEventListener('click', () => $('cameraBtn').click());
 $('screenBtn').addEventListener('click', async () => {
   if (!navigator.mediaDevices?.getDisplayMedia) return toast('Screen scanning is not supported in this browser. Use image upload or camera.');
   try {
