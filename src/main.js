@@ -1,4 +1,4 @@
-import { read as readText } from 'runonweb/ocr';
+import { OCR } from 'runonweb/ocr';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -47,6 +47,7 @@ app.innerHTML = `
 const $ = id => document.getElementById(id);
 const queue = [];
 let engine = null;
+let enginePromise = null;
 let liveStream = null;
 let liveKind = '';
 let liveActive = false;
@@ -107,29 +108,62 @@ document.addEventListener('paste', e => {
 });
 
 async function getEngine() {
-  // runonweb/ocr exposes a read() function, not an OCR constructor/load() API.
-  // The model is downloaded lazily on the first read and cached by the browser.
-  if (!engine) {
-    engine = {
-      read: async file => {
-        setStatus('Loading/running compact OCR model… first use needs internet');
-        const result = await readText(file, { size: 'tiny' });
-        setStatus('OCR ready · compact model · on-device');
-        return result;
+  // Keep one OCR instance alive and reuse its loaded model for every image/frame.
+  // The one-shot read() helper reloads and disposes the runtime on every call.
+  if (engine) return engine;
+  if (!enginePromise) {
+    enginePromise = (async () => {
+      setStatus('Loading tiny OCR model once… first use needs internet');
+      const instance = new OCR({
+        size: 'tiny',
+        onProgress: info => {
+          const pct = Number.isFinite(info.progress) ? ` ${Math.round(info.progress * 100)}%` : '';
+          setStatus(`Loading OCR model: ${info.status || 'preparing'}${pct}`);
+        }
+      });
+      try {
+        await instance.load();
+        engine = {
+          read: file => instance.read(file),
+          dispose: () => instance.dispose()
+        };
+        setStatus('OCR ready · model loaded once · on-device');
+        return engine;
+      } catch (error) {
+        instance.dispose();
+        throw error;
       }
-    };
+    })().catch(error => { enginePromise = null; throw error; });
   }
-  return engine;
+  return enginePromise;
 }
 function makeTextFile(blob, name = 'scan.png') { return new File([blob], name, { type: blob.type || 'image/png' }); }
+async function resizeImageFile(file, maxSide = 1600) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 5 * 1024 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Could not prepare this image on your device.');
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .84));
+    if (!blob) throw new Error('Could not compress this image.');
+    return makeTextFile(blob, file.name.replace(/\\.[^.]+$/, '') + '.jpg');
+  } finally { bitmap.close(); }
+}
 async function frameToFile(video) {
-  const maxSide = 1600;
+  const maxSide = 960;
   const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
-  canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .88));
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .76));
   return blob ? makeTextFile(blob, 'live-frame.jpg') : null;
 }
 function normalize(text) { return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' '); }
@@ -146,7 +180,7 @@ async function liveTick() {
   if (!liveActive) return;
   liveFrame = requestAnimationFrame(liveTick);
   if (livePaused || liveBusy || !liveStream || !engine || !liveVideoReady()) return;
-  if (Date.now() - (liveTick.lastRun || 0) < 1300) return;
+  if (Date.now() - (liveTick.lastRun || 0) < 2800) return;
   liveTick.lastRun = Date.now();
   liveBusy = true;
   try {
@@ -201,7 +235,7 @@ async function stopLive() {
 $('cameraBtn').addEventListener('click', async () => {
   if (!navigator.mediaDevices?.getUserMedia) return toast('Camera access is not supported here. Try a modern browser over HTTPS.');
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 20 } }, audio: false });
     try { await startLive(stream, 'camera'); }
     catch (error) {
       stream.getTracks().forEach(track => track.stop());
@@ -246,7 +280,7 @@ $('runBtn').addEventListener('click', async () => {
       $('progressPct').textContent = Math.round(i / queue.length * 100) + '%';
       $('progressBar').style.width = (i / queue.length * 100) + '%';
       try {
-        const result = await ocr.read(item.file);
+        const prepared = await resizeImageFile(item.file, 1600);\n        const result = await ocr.read(prepared);
         item.text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
         item.status = item.text ? 'Done' : 'No text';
         chunks.push(`===== ${item.file.name} =====\n${item.text || '[No readable text detected. Try a sharper, brighter image with larger text.]'}`);
