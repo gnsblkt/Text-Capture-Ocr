@@ -280,7 +280,8 @@ $('runBtn').addEventListener('click', async () => {
       $('progressPct').textContent = Math.round(i / queue.length * 100) + '%';
       $('progressBar').style.width = (i / queue.length * 100) + '%';
       try {
-        const prepared = await resizeImageFile(item.file, 1600);\n        const result = await ocr.read(prepared);
+        const prepared = await resizeImageFile(item.file, 1600);
+        const result = await ocr.read(prepared);
         item.text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
         item.status = item.text ? 'Done' : 'No text';
         chunks.push(`===== ${item.file.name} =====\n${item.text || '[No readable text detected. Try a sharper, brighter image with larger text.]'}`);
