@@ -21,7 +21,7 @@ app.innerHTML = `
   <section class="live-panel" id="livePanel" hidden>
     <div class="live-head"><div><div class="eyebrow">LIVE SCANNER</div><h2 id="liveTitle">Camera scanning</h2></div><span class="scanning-pill"><i></i> LIVE</span></div>
     <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline></video><div class="scan-frame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
-    <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Hold the device steady. Text is added when the same result is detected consistently.</p><div class="live-buttons"><button id="pauseLive" class="secondary-btn">Pause scan</button><button id="stopLive" class="danger-btn">Stop</button></div></div></div>
+    <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Tap Capture & extract whenever text is in frame. The photo is processed in memory and is not saved to your device.</p><div class="live-buttons capture-controls"><button id="captureNow" class="primary-btn">Capture &amp; extract</button><button id="pauseLive" class="secondary-btn">Pause</button><button id="stopLive" class="danger-btn">Close</button></div></div></div>
   </section>
 
   <section class="workspace">
@@ -260,6 +260,43 @@ async function liveTick() {
   finally { liveBusy = false; }
 }
 function liveVideoReady() { return $('liveVideo').readyState >= 2 && $('liveVideo').videoWidth > 0; }
+async function captureAndExtract() {
+  const button = $('captureNow');
+  if (!liveActive || !liveVideoReady()) return toast('Camera is not ready yet.');
+  if (liveBusy) return toast('Please wait for the current recognition to finish.');
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = 'Recognizing…';
+  liveBusy = true;
+  try {
+    const frame = await frameToFile($('liveVideo'));
+    if (!frame) throw new Error('Could not capture this frame.');
+    const prepared = await resizeImageFile(frame, 1800);
+    const ocr = await getEngine();
+    const result = await ocr.read(prepared);
+    const text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
+    if (!text) {
+      $('liveDetected').textContent = 'No readable text found in this frame. Move closer, improve focus, and try again.';
+      toast('No text detected in this frame.');
+      return;
+    }
+    $('liveDetected').textContent = text;
+    $('liveConfidence').textContent = 'Captured frame · text ready to copy';
+    $('output').value += ($('output').value.trim() ? '\n\n' : '') + text;
+    $('resultsSection').hidden = false;
+    $('resultMeta').textContent = 'Camera capture · text extracted locally';
+    $('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    toast('Text extracted · no photo saved');
+  } catch (error) {
+    setStatus('Capture OCR error: ' + (error?.message || String(error)));
+    toast('Could not extract this frame: ' + (error?.message || 'unknown error'));
+  } finally {
+    liveBusy = false;
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+}
+$('captureNow').addEventListener('click', captureAndExtract);
 async function startLive(stream, kind) {
   liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
   lastCandidate = ''; stableCount = 0; liveTick.lastRun = 0;
