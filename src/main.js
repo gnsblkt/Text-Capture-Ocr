@@ -3,94 +3,86 @@ import './style.css';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Text Capture OCR home"><span class="brand-mark">T</span><span>Text Capture <b>OCR</b></span></a>
-    <div class="privacy"><span class="live-dot"></span> On-device processing</div>
-  </header>
-  <main>
-    <section class="hero">
-      <div class="eyebrow">IMAGE → TEXT WORKSPACE</div>
-      <h1>Your images have <span>something to say.</span></h1>
-      <p>Capture or upload. Extract text. Copy, edit and export — right in your browser.</p>
-    </section>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="Text Capture OCR home"><span class="brand-mark">T</span><span>Text Capture <b>OCR</b></span></a>
+  <div class="header-right"><span class="privacy"><i class="live-dot"></i> Private · on-device</span><button id="installBtn" class="install-btn" hidden>Install app</button></div>
+</header>
+<main>
+  <section class="hero"><div class="eyebrow">YOUR UNIVERSAL TEXT SCANNER</div><h1>See text. <span>Capture it.</span> Copy it.</h1><p>Scan pages, photos and screens — with OCR running privately on your device.</p></section>
 
-    <section class="source-grid" aria-label="Choose an input method">
-      <label class="source-card upload-card" for="fileInput">
-        <span class="source-icon">↥</span><strong>Upload images</strong>
-        <small>Choose multiple JPG, PNG or WEBP files</small>
-        <span class="source-action">Browse files</span>
-      </label>
-      <button class="source-card" id="cameraBtn" type="button">
-        <span class="source-icon">▣</span><strong>Use camera</strong>
-        <small>Take a photo with your device camera</small>
-        <span class="source-action">Open camera</span>
-      </button>
-      <button class="source-card" id="screenBtn" type="button">
-        <span class="source-icon">▤</span><strong>Capture screen</strong>
-        <small>Capture a tab, window or entire screen</small>
-        <span class="source-action">Share screen</span>
-      </button>
-    </section>
-    <input id="fileInput" type="file" accept="image/*" multiple hidden />
+  <section class="quick-actions">
+    <label class="action-card upload" for="fileInput"><span class="action-icon">↥</span><strong>Upload images</strong><small>Multiple images · JPG, PNG, WEBP</small><em>Choose files</em></label>
+    <button class="action-card" id="cameraBtn"><span class="action-icon">⌗</span><strong>Live camera scan</strong><small>Point at text; detect it automatically</small><em>Start scanning</em></button>
+    <button class="action-card" id="screenBtn"><span class="action-icon">▤</span><strong>Live screen scan</strong><small>Scan a shared tab, window or display</small><em>Share and scan</em></button>
+  </section>
+  <input id="fileInput" type="file" accept="image/*" multiple hidden />
+  <section class="paste-hint"><span>↳</span> You can also <b>paste an image</b> from your clipboard or drag files anywhere onto this page.</section>
 
-    <section class="workspace">
-      <div class="section-head">
-        <div><div class="eyebrow">YOUR WORKSPACE</div><h2>Extraction queue <span id="queueCount" class="count">0</span></h2></div>
-        <button class="text-btn" id="clearBtn" type="button">Clear all</button>
-      </div>
-      <div id="emptyState" class="empty-state">
-        <div class="empty-art">▧</div><strong>No images added yet</strong>
-        <p>Upload images or capture from your camera or screen to begin.</p>
-      </div>
-      <div id="queue" class="queue"></div>
-      <div class="run-row">
-        <div class="engine-note"><span class="live-dot"></span><span id="engineStatus">OCR engine loads when you start</span></div>
-        <button id="runBtn" class="primary-btn" type="button" disabled>Extract text <span>→</span></button>
-      </div>
-      <div id="progressWrap" class="progress-wrap" hidden><div class="progress-meta"><span id="progressLabel">Preparing OCR…</span><span id="progressPct">0%</span></div><div class="progress-track"><div id="progressBar"></div></div></div>
-    </section>
+  <section class="live-panel" id="livePanel" hidden>
+    <div class="live-head"><div><div class="eyebrow">LIVE SCANNER</div><h2 id="liveTitle">Camera scanning</h2></div><span class="scanning-pill"><i></i> LIVE</span></div>
+    <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline></video><div class="scan-frame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
+    <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Hold the device steady. Text is added when the same result is detected consistently.</p><div class="live-buttons"><button id="pauseLive" class="secondary-btn">Pause scan</button><button id="stopLive" class="danger-btn">Stop</button></div></div></div>
+  </section>
 
-    <section class="results" id="resultsSection" hidden>
-      <div class="section-head"><div><div class="eyebrow">RECOGNIZED CONTENT</div><h2>Extracted text</h2></div><span id="resultMeta" class="result-meta"></span></div>
-      <div class="result-toolbar">
-        <span>Editable · compare with the original image</span>
-        <div><button id="copyBtn" class="secondary-btn" type="button">Copy all</button><button id="downloadBtn" class="secondary-btn" type="button">Download .txt</button></div>
-      </div>
-      <textarea id="output" spellcheck="false" placeholder="Your extracted text will appear here…"></textarea>
-      <p class="accuracy-note">Check the result against the source. OCR can misread small, blurry, rotated or handwritten text.</p>
-    </section>
-    <footer><span>TEXT CAPTURE OCR</span><span>Private by design · No account · No image upload</span></footer>
-  </main>
-  <div class="modal" id="cameraModal" hidden>
-    <div class="modal-card"><div class="modal-head"><h3>Camera capture</h3><button id="closeCamera" aria-label="Close camera">×</button></div><video id="cameraVideo" autoplay playsinline></video><div class="modal-actions"><button id="takePhoto" class="primary-btn" type="button">Take photo</button></div><p id="cameraError" class="error"></p></div>
-  </div>
+  <section class="workspace">
+    <div class="section-head"><div><div class="eyebrow">BATCH WORKSPACE</div><h2>Images to process <span id="queueCount" class="count">0</span></h2></div><button id="clearBtn" class="text-btn">Clear all</button></div>
+    <div id="dropZone" class="drop-zone"><div class="empty-art">▧</div><strong>Drop images here or paste from clipboard</strong><p>Process many images in one queue, one at a time to protect device memory.</p><label for="fileInput" class="browse-link">Browse images</label></div>
+    <div id="queue" class="queue"></div>
+    <div class="run-row"><div class="engine-note"><i class="live-dot"></i><span id="engineStatus">Compact OCR model · loads on first scan</span></div><button id="runBtn" class="primary-btn" disabled>Extract text <span>→</span></button></div>
+    <div id="progressWrap" class="progress-wrap" hidden><div class="progress-meta"><span id="progressLabel">Preparing OCR…</span><span id="progressPct">0%</span></div><div class="progress-track"><div id="progressBar"></div></div></div>
+  </section>
+
+  <section class="results" id="resultsSection" hidden>
+    <div class="section-head"><div><div class="eyebrow">RECOGNIZED CONTENT</div><h2>Extracted text</h2></div><span id="resultMeta" class="result-meta"></span></div>
+    <div class="result-toolbar"><span>Editable text · original wording preserved</span><div><button id="copyBtn" class="secondary-btn">Copy all</button><button id="downloadBtn" class="secondary-btn">Download .txt</button></div></div>
+    <textarea id="output" spellcheck="false" placeholder="Your extracted text appears here…"></textarea>
+    <p class="accuracy-note">OCR can make mistakes. Review names, numbers, tables and low-quality scans against the original.</p>
+  </section>
+  <section class="offline-note"><span>◉</span><div><b>Works offline after setup</b><p>Open this app once while online and load the OCR model. The app shell and downloaded model can then be reused offline where browser storage permits.</p></div></section>
+  <footer><span>TEXT CAPTURE OCR</span><span>Local-first · No account · No image uploads</span></footer>
+</main>
+<div class="modal" id="cameraModal" hidden><div class="modal-card"><div class="modal-head"><h3>Live camera scanner</h3><button id="closeCamera" aria-label="Close">×</button></div><p class="modal-intro">Allow camera access. The scanner checks frames on your device and adds stable text automatically.</p><video id="cameraVideo" autoplay playsinline muted></video><div class="modal-actions"><button id="startCameraLive" class="primary-btn">Start live scan</button></div><p id="cameraError" class="error"></p></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 `;
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 const queue = [];
-let engine;
-let cameraStream;
+let engine = null;
+let liveStream = null;
+let liveKind = '';
+let liveActive = false;
+let livePaused = false;
+let liveBusy = false;
+let liveFrame = 0;
+let lastCandidate = '';
+let stableCount = 0;
+let lastAdded = new Set();
 let busy = false;
+let installPrompt = null;
+let toastTimer;
 
+function toast(message) {
+  $('toast').textContent = message;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
 function setStatus(message) { $('engineStatus').textContent = message; }
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function formatBytes(bytes) { return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB'; }
 function updateQueue() {
   $('queueCount').textContent = queue.length;
-  $('emptyState').hidden = queue.length > 0;
+  $('dropZone').hidden = queue.length > 0;
   $('runBtn').disabled = queue.length === 0 || busy;
-  $('queue').innerHTML = queue.map((item, i) => `
-    <article class="queue-item">
-      <img src="${item.url}" alt="Queued image ${i + 1}" />
-      <div class="queue-info"><strong>${escapeHtml(item.file.name)}</strong><small>${formatBytes(item.file.size)} · ${item.status}</small></div>
-      <span class="item-state ${item.status === 'Done' ? 'done' : ''}">${item.status === 'Done' ? '✓' : item.status === 'Error' ? '!' : i + 1}</span>
-      <button class="remove-btn" data-remove="${i}" aria-label="Remove ${escapeHtml(item.file.name)}" ${busy ? 'disabled' : ''}>×</button>
-    </article>`).join('');
+  $('queue').innerHTML = queue.map((item, i) => `<article class="queue-item"><img src="${item.url}" alt="Preview ${i+1}"><div class="queue-info"><strong>${escapeHtml(item.file.name)}</strong><small>${formatBytes(item.file.size)} · ${item.status}</small></div><span class="item-state ${item.status === 'Done' ? 'done' : ''}">${item.status === 'Done' ? '✓' : item.status === 'Error' ? '!' : i+1}</span><button class="remove-btn" data-remove="${i}" aria-label="Remove image" ${busy ? 'disabled' : ''}>×</button></article>`).join('');
 }
-function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function formatBytes(bytes) { return bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + ' KB' : (bytes / 1024 / 1024).toFixed(1) + ' MB'; }
 function addFiles(files) {
-  const accepted = [...files].filter(file => file.type.startsWith('image/'));
-  accepted.forEach(file => queue.push({ file, url: URL.createObjectURL(file), status: 'Ready', text: '' }));
-  if (accepted.length !== files.length) setStatus('Some unsupported files were skipped. Choose image files.');
+  const list = [...files].filter(file => file && (file.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|gif|tiff?)$/i.test(file.name)));
+  if (!list.length) return toast('Choose a supported image file.');
+  const remaining = Math.max(0, 100 - queue.length);
+  list.slice(0, remaining).forEach(file => queue.push({ file, url: URL.createObjectURL(file), status: 'Ready', text: '' }));
+  if (list.length > remaining) toast('Queue limit is 100 images. Process this batch first.');
+  else toast(`${Math.min(list.length, remaining)} image(s) added`);
   updateQueue();
 }
 $('fileInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
@@ -105,104 +97,187 @@ $('queue').addEventListener('click', e => {
 $('clearBtn').addEventListener('click', () => {
   if (busy) return;
   queue.forEach(item => URL.revokeObjectURL(item.url));
-  queue.length = 0; updateQueue();
-  $('resultsSection').hidden = true;
+  queue.length = 0; updateQueue(); $('resultsSection').hidden = true;
 });
-$('screenBtn').addEventListener('click', async () => {
-  if (!navigator.mediaDevices?.getDisplayMedia) return setStatus('Screen capture is not supported in this browser. Try Chrome or Edge on HTTPS.');
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: 'always' }, audio: false });
-    const video = document.createElement('video');
-    video.srcObject = stream; video.muted = true; video.playsInline = true;
-    await video.play();
-    await new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true }));
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-    if (blob) addFiles([new File([blob], `screen-capture-${Date.now()}.png`, { type: 'image/png' })]);
-  } catch (error) { setStatus(error.name === 'NotAllowedError' ? 'Screen capture cancelled.' : 'Could not capture screen: ' + error.message); }
-  finally { stream?.getTracks().forEach(track => track.stop()); }
-});
-$('cameraBtn').addEventListener('click', async () => {
-  $('cameraModal').hidden = false; $('cameraError').textContent = '';
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    $('cameraVideo').srcObject = cameraStream;
-  } catch (error) { $('cameraError').textContent = 'Camera unavailable: ' + error.message; }
-});
-function closeCamera() { cameraStream?.getTracks().forEach(track => track.stop()); cameraStream = null; $('cameraVideo').srcObject = null; $('cameraModal').hidden = true; }
-$('closeCamera').addEventListener('click', closeCamera);
-$('cameraModal').addEventListener('click', e => { if (e.target.id === 'cameraModal') closeCamera(); });
-$('takePhoto').addEventListener('click', () => {
-  const video = $('cameraVideo');
-  if (!video.videoWidth) return;
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-  canvas.getContext('2d').drawImage(video, 0, 0);
-  canvas.toBlob(blob => {
-    if (blob) addFiles([new File([blob], `camera-capture-${Date.now()}.jpg`, { type: 'image/jpeg' })]);
-    closeCamera();
-  }, 'image/jpeg', .94);
+const dropZone = $('dropZone');
+['dragenter','dragover'].forEach(type => document.addEventListener(type, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
+['dragleave','drop'].forEach(type => document.addEventListener(type, e => { e.preventDefault(); if (type === 'drop') addFiles(e.dataTransfer.files); document.body.classList.remove('dragging'); }));
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.items || [])].filter(item => item.type.startsWith('image/')).map(item => item.getAsFile()).filter(Boolean);
+  if (files.length) { e.preventDefault(); addFiles(files.map((file, i) => new File([file], `pasted-image-${Date.now()}-${i+1}.png`, { type: file.type }))); }
 });
 
 async function getEngine() {
   if (engine) return engine;
-  setStatus('Loading compact PP-OCRv6 model…');
+  setStatus('Loading compact OCR model… first load needs internet');
   engine = new OCR({ size: 'tiny', onProgress: info => {
-    if (info.progress != null) setStatus(`Loading OCR model: ${Math.round(info.progress * 100)}%`);
+    if (info.progress != null) setStatus(`Downloading OCR model: ${Math.round(info.progress * 100)}%`);
     else if (info.status) setStatus('OCR: ' + info.status);
   }});
-  await engine.load();
-  setStatus('OCR engine ready · compact on-device model');
-  return engine;
+  try {
+    await engine.load();
+    setStatus('OCR ready · compact model · on-device');
+    return engine;
+  } catch (error) {
+    engine = null;
+    setStatus('Could not load OCR model: ' + error.message);
+    throw error;
+  }
 }
+function makeTextFile(blob, name = 'scan.png') { return new File([blob], name, { type: blob.type || 'image/png' }); }
+async function frameToFile(video) {
+  const maxSide = 1600;
+  const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .88));
+  return blob ? makeTextFile(blob, 'live-frame.jpg') : null;
+}
+function normalize(text) { return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' '); }
+function appendLiveText(text) {
+  const clean = text.trim();
+  const key = normalize(clean);
+  if (!key || key.length < 2 || lastAdded.has(key)) return;
+  lastAdded.add(key);
+  $('output').value += ($('output').value ? '\n\n' : '') + clean;
+  $('resultsSection').hidden = false;
+  $('resultMeta').textContent = 'Live scan · ' + lastAdded.size + ' unique detection(s)';
+}
+async function liveTick() {
+  if (!liveActive) return;
+  liveFrame = requestAnimationFrame(liveTick);
+  if (livePaused || liveBusy || !liveStream || !engine || !liveVideoReady()) return;
+  if (Date.now() - (liveTick.lastRun || 0) < 1300) return;
+  liveTick.lastRun = Date.now();
+  liveBusy = true;
+  try {
+    const file = await frameToFile($('liveVideo'));
+    if (!file) return;
+    const result = await engine.read(file);
+    const text = result.text || (result.lines || []).map(line => line.text).join('\n');
+    const key = normalize(text);
+    $('liveDetected').textContent = text.trim() || 'No text detected — move closer or improve lighting.';
+    const scores = (result.lines || []).map(line => line.score).filter(Number.isFinite);
+    $('liveConfidence').textContent = scores.length ? `Average line confidence: ${Math.round(scores.reduce((a,b)=>a+b,0)/scores.length*100)}%` : '';
+    if (key && key === lastCandidate) stableCount++;
+    else { lastCandidate = key; stableCount = key ? 1 : 0; }
+    if (stableCount >= 2 && text.trim()) appendLiveText(text);
+  } catch (error) { setStatus('Live scan paused after error: ' + error.message); }
+  finally { liveBusy = false; }
+}
+function liveVideoReady() { return $('liveVideo').readyState >= 2 && $('liveVideo').videoWidth > 0; }
+async function startLive(stream, kind) {
+  liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
+  lastCandidate = ''; stableCount = 0; liveTick.lastRun = 0;
+  $('liveVideo').srcObject = stream;
+  await $('liveVideo').play();
+  $('livePanel').hidden = false;
+  $('liveTitle').textContent = kind === 'camera' ? 'Live camera scan' : 'Live screen scan';
+  $('scanMessage').textContent = kind === 'camera' ? 'Hold text inside the frame' : 'Keep the text visible in the shared screen';
+  $('pauseLive').textContent = 'Pause scan';
+  $('liveDetected').textContent = 'Detecting text…';
+  $('resultsSection').hidden = false;
+  await getEngine();
+  cancelAnimationFrame(liveFrame);
+  liveTick();
+  $('livePanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function stopLive() {
+  liveActive = false; livePaused = false;
+  cancelAnimationFrame(liveFrame);
+  liveStream?.getTracks().forEach(track => track.stop());
+  liveStream = null;
+  $('liveVideo').srcObject = null;
+  $('livePanel').hidden = true;
+  if (liveKind === 'camera') $('cameraModal').hidden = true;
+  setStatus('Live scanner stopped · extracted text is preserved');
+}
+$('cameraBtn').addEventListener('click', async () => {
+  $('cameraModal').hidden = false; $('cameraError').textContent = '';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    await startLive(stream, 'camera');
+    $('cameraModal').hidden = true;
+  } catch (error) {
+    $('cameraError').textContent = error.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in browser settings.' : 'Camera unavailable: ' + error.message;
+  }
+});
+$('closeCamera').addEventListener('click', () => { if (liveStream) stopLive(); else $('cameraModal').hidden = true; });
+$('startCameraLive').addEventListener('click', () => $('cameraBtn').click());
+$('screenBtn').addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getDisplayMedia) return toast('Screen scanning is not supported in this browser. Use image upload or camera.');
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 5, max: 10 } }, audio: false });
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (liveKind === 'screen') stopLive(); }, { once: true });
+    await startLive(stream, 'screen');
+  } catch (error) {
+    if (error.name === 'NotAllowedError') toast('Screen sharing was cancelled or not permitted.');
+    else toast('Could not start screen scan: ' + error.message);
+  }
+});
+$('pauseLive').addEventListener('click', () => {
+  livePaused = !livePaused;
+  $('pauseLive').textContent = livePaused ? 'Resume scan' : 'Pause scan';
+  $('scanMessage').textContent = livePaused ? 'Scanning paused' : 'Scanning for text…';
+});
+$('stopLive').addEventListener('click', stopLive);
+
 $('runBtn').addEventListener('click', async () => {
   if (busy || !queue.length) return;
   busy = true; updateQueue();
-  $('progressWrap').hidden = false;
-  $('resultsSection').hidden = false;
-  $('output').value = '';
+  $('progressWrap').hidden = false; $('resultsSection').hidden = false; $('output').value = '';
   const chunks = [];
   try {
     const ocr = await getEngine();
     for (let i = 0; i < queue.length; i++) {
-      const item = queue[i];
-      item.status = 'Processing';
-      updateQueue();
-      $('progressLabel').textContent = `Processing image ${i + 1} of ${queue.length}`;
+      const item = queue[i]; item.status = 'Processing'; updateQueue();
+      $('progressLabel').textContent = `Processing image ${i+1} of ${queue.length}`;
       $('progressPct').textContent = Math.round(i / queue.length * 100) + '%';
       $('progressBar').style.width = (i / queue.length * 100) + '%';
       try {
         const result = await ocr.read(item.file);
         item.text = result.text || (result.lines || []).map(line => line.text).join('\n');
-        item.status = 'Done';
-        chunks.push(`--- ${item.file.name} ---\n${item.text}`);
-      } catch (error) {
-        item.status = 'Error';
-        chunks.push(`--- ${item.file.name} ---\n[OCR failed: ${error.message}]`);
-      }
+        item.status = 'Done'; chunks.push(`===== ${item.file.name} =====\n${item.text}`);
+      } catch (error) { item.status = 'Error'; chunks.push(`===== ${item.file.name} =====\n[OCR failed: ${error.message}]`); }
       $('output').value = chunks.join('\n\n');
-      $('resultMeta').textContent = `${i + 1}/${queue.length} images processed`;
+      $('resultMeta').textContent = `${i+1}/${queue.length} images processed`;
       updateQueue();
     }
-    $('progressLabel').textContent = 'All images processed';
-    $('progressPct').textContent = '100%';
-    $('progressBar').style.width = '100%';
-    setStatus('Finished · review the text before use');
+    $('progressLabel').textContent = 'Batch complete'; $('progressPct').textContent = '100%'; $('progressBar').style.width = '100%';
+    setStatus('Batch complete · check extracted text against images');
   } catch (error) {
     setStatus('OCR could not start: ' + error.message);
-    $('progressLabel').textContent = 'Could not start OCR';
+    $('progressLabel').textContent = 'OCR could not start';
+    toast('OCR engine could not load. Connect to internet for the first model download.');
   } finally { busy = false; updateQueue(); }
 });
 $('copyBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('output').value); $('copyBtn').textContent = 'Copied ✓'; setTimeout(() => $('copyBtn').textContent = 'Copy all', 1600); }
-  catch { $('output').select(); document.execCommand('copy'); }
+  try { await navigator.clipboard.writeText($('output').value); toast('Text copied to clipboard'); }
+  catch { $('output').select(); document.execCommand('copy'); toast('Select and copy the text'); }
 });
 $('downloadBtn').addEventListener('click', () => {
   const blob = new Blob([$('output').value], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'text-capture-ocr.txt'; a.click();
-  URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(blob); const a = document.createElement('a');
+  a.href = url; a.download = 'text-capture-ocr.txt'; a.click(); URL.revokeObjectURL(url);
 });
+window.addEventListener('beforeunload', () => {
+  queue.forEach(item => URL.revokeObjectURL(item.url));
+  liveStream?.getTracks().forEach(track => track.stop());
+});
+window.addEventListener('online', () => toast('You are back online'));
+window.addEventListener('offline', () => toast('Offline mode: cached app and model only'));
+
+// PWA install prompt. Browser support and install criteria vary by platform.
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault(); installPrompt = event; $('installBtn').hidden = false;
+});
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('installBtn').hidden = true;
+});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}));
+}
+updateQueue();
