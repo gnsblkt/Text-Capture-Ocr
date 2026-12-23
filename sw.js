@@ -1,4 +1,4 @@
-const VERSION = 'text-capture-shell-v2';
+const VERSION = 'text-capture-shell-v3';
 const APP_SHELL = [
   './',
   './index.html',
