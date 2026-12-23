@@ -210,11 +210,14 @@ $('cameraBtn').addEventListener('click', async () => {
 });
 $('screenBtn').addEventListener('click', async () => {
   if (!navigator.mediaDevices?.getDisplayMedia) return toast('Screen scanning is not supported in this browser. Use image upload or camera.');
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 5, max: 10 } }, audio: false });
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 5, max: 10 } }, audio: false });
     stream.getVideoTracks()[0].addEventListener('ended', () => { if (liveKind === 'screen') stopLive(); }, { once: true });
     await startLive(stream, 'screen');
   } catch (error) {
+    stream?.getTracks().forEach(track => track.stop());
+    $('livePanel').hidden = true;
     if (error.name === 'NotAllowedError') toast('Screen sharing was cancelled or not permitted.');
     else toast('Could not start screen scan: ' + error.message);
   }
