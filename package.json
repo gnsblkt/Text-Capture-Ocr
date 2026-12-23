@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "runonweb": "^1.0.0"
+    "runonweb": "^0.1.0"
   },
   "devDependencies": {
-    "vite": "^6.4.1"
+    "vite": "^8.4.5"
   }
 }
