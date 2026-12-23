@@ -1,4 +1,4 @@
-import { OCR } from 'runonweb/ocr';
+import { read as readText } from 'runonweb/ocr';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -107,21 +107,19 @@ document.addEventListener('paste', e => {
 });
 
 async function getEngine() {
-  if (engine) return engine;
-  setStatus('Loading compact OCR model… first load needs internet');
-  engine = new OCR({ size: 'tiny', onProgress: info => {
-    if (info.progress != null) setStatus(`Downloading OCR model: ${Math.round(info.progress * 100)}%`);
-    else if (info.status) setStatus('OCR: ' + info.status);
-  }});
-  try {
-    await engine.load();
-    setStatus('OCR ready · compact model · on-device');
-    return engine;
-  } catch (error) {
-    engine = null;
-    setStatus('Could not load OCR model: ' + error.message);
-    throw error;
+  // runonweb/ocr exposes a read() function, not an OCR constructor/load() API.
+  // The model is downloaded lazily on the first read and cached by the browser.
+  if (!engine) {
+    engine = {
+      read: async file => {
+        setStatus('Loading/running compact OCR model… first use needs internet');
+        const result = await readText(file, { size: 'tiny' });
+        setStatus('OCR ready · compact model · on-device');
+        return result;
+      }
+    };
   }
+  return engine;
 }
 function makeTextFile(blob, name = 'scan.png') { return new File([blob], name, { type: blob.type || 'image/png' }); }
 async function frameToFile(video) {
@@ -163,7 +161,7 @@ async function liveTick() {
     if (key && key === lastCandidate) stableCount++;
     else { lastCandidate = key; stableCount = key ? 1 : 0; }
     if (stableCount >= 2 && text.trim()) appendLiveText(text);
-  } catch (error) { setStatus('Live scan paused after error: ' + error.message); }
+  } catch (error) { setStatus('Live OCR error: ' + error.message); $('liveDetected').textContent = 'OCR error: ' + error.message; }
   finally { liveBusy = false; }
 }
 function liveVideoReady() { return $('liveVideo').readyState >= 2 && $('liveVideo').videoWidth > 0; }
@@ -178,6 +176,12 @@ async function startLive(stream, kind) {
   $('liveDetected').textContent = 'Preparing on-device scanner…';
   $('resultsSection').hidden = false;
   await $('liveVideo').play();
+  await new Promise((resolve, reject) => {
+    if (liveVideoReady()) return resolve();
+    const video = $('liveVideo');
+    const timer = setTimeout(() => reject(new Error('Camera video did not become ready. Please retry.')), 10000);
+    video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
   await getEngine();
   $('scanMessage').textContent = kind === 'camera' ? 'Hold text inside the frame' : 'Keep the text visible in the shared screen';
   $('liveDetected').textContent = 'Detecting text…';
