@@ -131,3 +131,14 @@ button:focus-visible,a:focus-visible,label:focus-visible{outline:2px solid var(-
   .capture-controls .primary-btn{grid-column:1/-1;width:100%;min-height:44px}
   .capture-controls .secondary-btn,.capture-controls .danger-btn{min-height:40px}
 }
+/* Camera still-capture review: preview is an in-memory object URL only. */
+.video-wrap #capturedPreview{width:100%;height:100%;max-height:440px;object-fit:contain;background:#171a17}
+.video-wrap #capturedPreview[hidden]{display:none}
+.capture-controls{flex-wrap:wrap}
+.capture-controls button{min-height:42px}
+.capture-controls #analyzeNow{background:var(--green);color:#fff;border-color:var(--green)}
+@media(max-width:760px){
+ .capture-controls{display:grid;grid-template-columns:1fr 1fr}
+ .capture-controls #captureNow,.capture-controls #analyzeNow{grid-column:1/-1;width:100%;min-height:48px}
+ .capture-controls #pauseLive,.capture-controls #stopLive,.capture-controls #retakeNow{min-height:42px}
+}
