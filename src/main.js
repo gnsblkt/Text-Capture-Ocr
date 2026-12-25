@@ -290,25 +290,29 @@ async function analyzeCapturedPhoto() {
   button.disabled = true;
   button.textContent = 'Analyzing…';
   liveBusy = true;
+  $('liveDetected').textContent = 'Preparing image and recognizing text…';
   try {
     const prepared = await resizeImageFile(capturedFrameFile, 1800);
     const ocr = await getEngine();
     const result = await ocr.read(prepared);
-    const text = (result.text || (result.lines || []).map(line => line.text).join('\\n') || '').trim();
+    const text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
     if (!text) {
       $('liveDetected').textContent = 'No readable text found. Retake closer to the text, keep the camera steady, and ensure good lighting.';
+      $('liveConfidence').textContent = 'No text returned by OCR · try a closer, sharper photo';
       toast('No text detected. Try retaking the photo.');
       return;
     }
     $('liveDetected').textContent = text;
     $('liveConfidence').textContent = 'Analysis complete · captured image remains temporary';
-    $('output').value += ($('output').value.trim() ? '\\n\\n' : '') + text;
+    $('output').value += ($('output').value.trim() ? '\n\n' : '') + text;
     $('resultsSection').hidden = false;
     $('resultMeta').textContent = 'Camera photo · analyzed locally';
-    $('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    toast('Text extracted · no photo saved');
+    $('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('output').focus({ preventScroll: true });
+    toast('Text extracted · results added below');
   } catch (error) {
     setStatus('Capture OCR error: ' + (error?.message || String(error)));
+    $('liveDetected').textContent = 'Analysis failed: ' + (error?.message || String(error));
     toast('Analysis failed: ' + (error?.message || 'unknown error'));
   } finally {
     liveBusy = false;
