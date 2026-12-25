@@ -339,12 +339,20 @@ async function startLive(stream, kind) {
   liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
   lastCandidate = ''; stableCount = 0; liveTick.lastRun = 0;
   $('liveVideo').srcObject = stream;
+  if (kind === 'camera') {
+    // Always begin a fresh camera session in capture mode, never stale Analyze mode.
+    retakePhoto();
+    $('captureNow').hidden = false;
+    $('analyzeNow').hidden = true;
+    $('analyzeNow').disabled = true;
+    $('analyzeNow').textContent = 'Analyze text';
+    $('retakeNow').hidden = true;
+  }
   $('livePanel').hidden = false;
   $('liveTitle').textContent = kind === 'camera' ? 'Live camera scan' : 'Live screen scan';
   $('scanMessage').textContent = 'Loading OCR engine… keep the text in view';
   $('pauseLive').textContent = 'Pause scan';
   $('liveDetected').textContent = 'Preparing on-device scanner…';
-  $('resultsSection').hidden = false;
   await $('liveVideo').play();
   await new Promise((resolve, reject) => {
     if (liveVideoReady()) return resolve();
