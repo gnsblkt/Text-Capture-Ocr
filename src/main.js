@@ -20,8 +20,8 @@ app.innerHTML = `
 
   <section class="live-panel" id="livePanel" hidden>
     <div class="live-head"><div><div class="eyebrow">LIVE SCANNER</div><h2 id="liveTitle">Camera scanning</h2></div><span class="scanning-pill"><i></i> LIVE</span></div>
-    <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline></video><div class="scan-frame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
-    <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Tap Capture & extract whenever text is in frame. The photo is processed in memory and is not saved to your device.</p><div class="live-buttons capture-controls"><button id="captureNow" class="primary-btn">Capture &amp; extract</button><button id="pauseLive" class="secondary-btn">Pause</button><button id="stopLive" class="danger-btn">Close</button></div></div></div>
+    <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline></video><img id="capturedPreview" alt="Captured frame preview" hidden /><div class="scan-frame" id="scanFrame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
+    <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Capture a frame, preview it, then tap Analyze text. The image stays in temporary memory and is never saved to your device.</p><div class="live-buttons capture-controls"><button id="captureNow" class="primary-btn">Capture photo</button><button id="analyzeNow" class="secondary-btn" disabled>Analyze text</button><button id="retakeNow" class="secondary-btn" hidden>Retake</button><button id="pauseLive" class="secondary-btn">Pause</button><button id="stopLive" class="danger-btn">Close</button></div></div></div>
   </section>
 
   <section class="workspace">
@@ -57,6 +57,8 @@ let liveFrame = 0;
 let lastCandidate = '';
 let stableCount = 0;
 let lastAdded = new Set();
+let capturedFrameFile = null;
+let capturedPreviewUrl = null;
 let busy = false;
 let installPrompt = null;
 let toastTimer;
@@ -260,42 +262,79 @@ async function liveTick() {
   finally { liveBusy = false; }
 }
 function liveVideoReady() { return $('liveVideo').readyState >= 2 && $('liveVideo').videoWidth > 0; }
-async function captureAndExtract() {
-  const button = $('captureNow');
-  if (!liveActive || !liveVideoReady()) return toast('Camera is not ready yet.');
-  if (liveBusy) return toast('Please wait for the current recognition to finish.');
-  button.disabled = true;
-  const originalLabel = button.textContent;
-  button.textContent = 'Recognizing…';
-  liveBusy = true;
+async function capturePhoto() {
+  if (!liveActive || liveKind !== 'camera' || !liveVideoReady()) return toast('Camera is not ready yet.');
+  if (liveBusy) return toast('Please wait for the current operation to finish.');
   try {
     const frame = await frameToFile($('liveVideo'));
     if (!frame) throw new Error('Could not capture this frame.');
-    const prepared = await resizeImageFile(frame, 1800);
+    capturedFrameFile = frame;
+    if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
+    capturedPreviewUrl = URL.createObjectURL(frame);
+    $('capturedPreview').src = capturedPreviewUrl;
+    $('capturedPreview').hidden = false;
+    $('liveVideo').hidden = true;
+    $('scanFrame').hidden = true;
+    $('scanMessage').textContent = 'Photo captured · review before analysis';
+    $('liveDetected').textContent = 'Photo ready. Tap Analyze text to extract copyable text.';
+    $('captureNow').hidden = true;
+    $('analyzeNow').disabled = false;
+    $('analyzeNow').hidden = false;
+    $('retakeNow').hidden = false;
+    toast('Frame captured temporarily · not saved');
+  } catch (error) { toast('Capture failed: ' + (error?.message || String(error))); }
+}
+async function analyzeCapturedPhoto() {
+  if (!capturedFrameFile || liveBusy) return;
+  const button = $('analyzeNow');
+  button.disabled = true;
+  button.textContent = 'Analyzing…';
+  liveBusy = true;
+  try {
+    const prepared = await resizeImageFile(capturedFrameFile, 1800);
     const ocr = await getEngine();
     const result = await ocr.read(prepared);
-    const text = (result.text || (result.lines || []).map(line => line.text).join('\n') || '').trim();
+    const text = (result.text || (result.lines || []).map(line => line.text).join('\\n') || '').trim();
     if (!text) {
-      $('liveDetected').textContent = 'No readable text found in this frame. Move closer, improve focus, and try again.';
-      toast('No text detected in this frame.');
+      $('liveDetected').textContent = 'No readable text found. Retake closer to the text, keep the camera steady, and ensure good lighting.';
+      toast('No text detected. Try retaking the photo.');
       return;
     }
     $('liveDetected').textContent = text;
-    $('liveConfidence').textContent = 'Captured frame · text ready to copy';
-    $('output').value += ($('output').value.trim() ? '\n\n' : '') + text;
+    $('liveConfidence').textContent = 'Analysis complete · captured image remains temporary';
+    $('output').value += ($('output').value.trim() ? '\\n\\n' : '') + text;
     $('resultsSection').hidden = false;
-    $('resultMeta').textContent = 'Camera capture · text extracted locally';
+    $('resultMeta').textContent = 'Camera photo · analyzed locally';
     $('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     toast('Text extracted · no photo saved');
   } catch (error) {
     setStatus('Capture OCR error: ' + (error?.message || String(error)));
-    toast('Could not extract this frame: ' + (error?.message || 'unknown error'));
+    toast('Analysis failed: ' + (error?.message || 'unknown error'));
   } finally {
     liveBusy = false;
     button.disabled = false;
-    button.textContent = originalLabel;
+    button.textContent = 'Analyze text';
   }
 }
+function retakePhoto() {
+  capturedFrameFile = null;
+  if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
+  capturedPreviewUrl = null;
+  $('capturedPreview').removeAttribute('src');
+  $('capturedPreview').hidden = true;
+  $('liveVideo').hidden = false;
+  $('scanFrame').hidden = false;
+  $('captureNow').hidden = false;
+  $('analyzeNow').hidden = true;
+  $('analyzeNow').disabled = true;
+  $('retakeNow').hidden = true;
+  $('liveDetected').textContent = 'Camera ready. Position the text and capture a photo.';
+  $('liveConfidence').textContent = '';
+  $('scanMessage').textContent = 'Frame ready · capture when text is positioned';
+}
+$('captureNow').addEventListener('click', capturePhoto);
+$('analyzeNow').addEventListener('click', analyzeCapturedPhoto);
+$('retakeNow').addEventListener('click', retakePhoto);
 $('captureNow').addEventListener('click', captureAndExtract);
 async function startLive(stream, kind) {
   liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
@@ -315,14 +354,21 @@ async function startLive(stream, kind) {
     video.addEventListener('loadeddata', () => { clearTimeout(timer); resolve(); }, { once: true });
   });
   await getEngine();
-  $('scanMessage').textContent = kind === 'camera' ? 'Frame ready · tap Capture & extract' : 'Keep the text visible in the shared screen';
-  $('liveDetected').textContent = kind === 'camera' ? 'Camera ready. Position the text, then tap Capture & extract.' : 'Detecting text…';
+  $('scanMessage').textContent = kind === 'camera' ? 'Frame ready · capture when text is positioned' : 'Keep the text visible in the shared screen';
+  $('liveDetected').textContent = kind === 'camera' ? 'Camera ready. Position the text and capture a photo.' : 'Detecting text…';
   cancelAnimationFrame(liveFrame);
   liveTick();
   $('livePanel').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function stopLive() {
-  liveActive = false; livePaused = false;
+  liveActive = false;
+  capturedFrameFile = null;
+  if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
+  capturedPreviewUrl = null;
+  $('capturedPreview').removeAttribute('src');
+  $('capturedPreview').hidden = true;
+  $('liveVideo').hidden = false;
+  $('scanFrame').hidden = false; livePaused = false;
   cancelAnimationFrame(liveFrame);
   liveStream?.getTracks().forEach(track => track.stop());
   liveStream = null;
