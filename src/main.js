@@ -335,7 +335,6 @@ function retakePhoto() {
 $('captureNow').addEventListener('click', capturePhoto);
 $('analyzeNow').addEventListener('click', analyzeCapturedPhoto);
 $('retakeNow').addEventListener('click', retakePhoto);
-$('captureNow').addEventListener('click', captureAndExtract);
 async function startLive(stream, kind) {
   liveStream = stream; liveKind = kind; liveActive = true; livePaused = false; liveBusy = false;
   lastCandidate = ''; stableCount = 0; liveTick.lastRun = 0;
