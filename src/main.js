@@ -20,7 +20,7 @@ app.innerHTML = `
 
   <section class="live-panel" id="livePanel" hidden>
     <div class="live-head"><div><div class="eyebrow">LIVE SCANNER</div><h2 id="liveTitle">Camera scanning</h2></div><span class="scanning-pill"><i></i> LIVE</span></div>
-    <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline></video><img id="capturedPreview" alt="Captured frame preview" hidden /><div class="scan-frame" id="scanFrame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
+    <div class="live-layout"><div class="video-wrap"><video id="liveVideo" autoplay muted playsinline aria-label="Live camera or shared-screen preview"></video><img id="capturedPreview" alt="Captured frame preview" hidden /><div class="scan-frame" id="scanFrame"></div><div class="scan-message" id="scanMessage">Position text inside the frame</div></div>
     <div class="live-side"><div class="live-label">LATEST DETECTION</div><div id="liveDetected" class="live-detected">Waiting for text…</div><div id="liveConfidence" class="confidence"></div><p class="live-tip">Capture a frame, preview it, then tap Analyze text. The image stays in temporary memory and is never saved to your device.</p><div class="live-buttons capture-controls"><button id="captureNow" class="primary-btn">Capture photo</button><button id="analyzeNow" class="secondary-btn" disabled>Analyze text</button><button id="retakeNow" class="secondary-btn" hidden>Retake</button><button id="pauseLive" class="secondary-btn">Pause</button><button id="stopLive" class="danger-btn">Close</button></div></div></div>
   </section>
 
@@ -28,14 +28,14 @@ app.innerHTML = `
     <div class="section-head"><div><div class="eyebrow">BATCH WORKSPACE</div><h2>Images to process <span id="queueCount" class="count">0</span></h2></div><button id="clearBtn" class="text-btn">Clear all</button></div>
     <div id="dropZone" class="drop-zone"><div class="empty-art">▧</div><strong>Drop images here or paste from clipboard</strong><p>Process many images in one queue, one at a time to protect device memory.</p><label for="fileInput" class="browse-link">Browse images</label></div>
     <div id="queue" class="queue"></div>
-    <div class="run-row"><div class="engine-note"><i class="live-dot"></i><span id="engineStatus">Compact OCR model · loads on first scan</span></div><button id="engineTestBtn" class="secondary-btn" type="button">Test OCR engine</button><button id="runBtn" class="primary-btn" disabled>Extract text <span>→</span></button></div>
-    <div id="progressWrap" class="progress-wrap" hidden><div class="progress-meta"><span id="progressLabel">Preparing OCR…</span><span id="progressPct">0%</span></div><div class="progress-track"><div id="progressBar"></div></div></div>
+    <div class="run-row"><div class="engine-note"><i class="live-dot"></i><span id="engineStatus" role="status" aria-live="polite" aria-atomic="true">Compact OCR model · loads on first scan</span></div><button id="engineTestBtn" class="secondary-btn" type="button">Test OCR engine</button><button id="runBtn" class="primary-btn" disabled>Extract text <span>→</span></button></div>
+    <div id="progressWrap" class="progress-wrap" hidden><div class="progress-meta" role="status" aria-live="polite"><span id="progressLabel">Preparing OCR…</span><span id="progressPct">0%</span></div><div class="progress-track"><div id="progressBar" role="progressbar" aria-label="Image processing progress" aria-labelledby="progressLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div>
   </section>
 
   <section class="results" id="resultsSection" hidden>
     <div class="section-head"><div><div class="eyebrow">RECOGNIZED CONTENT</div><h2>Extracted text</h2></div><span id="resultMeta" class="result-meta"></span></div>
     <div class="result-toolbar"><span>Editable text · original wording preserved</span><div><button id="copyBtn" class="secondary-btn">Copy all</button><button id="downloadBtn" class="secondary-btn">Download .txt</button></div></div>
-    <textarea id="output" spellcheck="false" placeholder="Your extracted text appears here…"></textarea>
+    <textarea id="output" aria-label="Extracted text; editable" spellcheck="false" placeholder="Your extracted text appears here…"></textarea>
     <p class="accuracy-note">OCR can make mistakes. Review names, numbers, tables and low-quality scans against the original.</p>
   </section>
   <section class="offline-note"><span>◉</span><div><b>Works offline after setup</b><p>Open this app once while online and load the OCR model. The app shell and downloaded model can then be reused offline where browser storage permits.</p></div></section>
@@ -76,7 +76,7 @@ function updateQueue() {
   $('queueCount').textContent = queue.length;
   $('dropZone').hidden = queue.length > 0;
   $('runBtn').disabled = queue.length === 0 || busy;
-  $('queue').innerHTML = queue.map((item, i) => `<article class="queue-item"><img src="${item.url}" alt="Preview ${i+1}"><div class="queue-info"><strong>${escapeHtml(item.file.name)}</strong><small>${formatBytes(item.file.size)} · ${item.status}</small></div><span class="item-state ${item.status === 'Done' ? 'done' : ''}">${item.status === 'Done' ? '✓' : item.status === 'Error' ? '!' : i+1}</span><button class="remove-btn" data-remove="${i}" aria-label="Remove image" ${busy ? 'disabled' : ''}>×</button></article>`).join('');
+  $('queue').innerHTML = queue.map((item, i) => `<article class="queue-item"><img src="${item.url}" alt="Preview of ${escapeHtml(item.file.name)}"><div class="queue-info"><strong>${escapeHtml(item.file.name)}</strong><small>${formatBytes(item.file.size)} · ${item.status}</small></div><span class="item-state ${item.status === 'Done' ? 'done' : ''}">${item.status === 'Done' ? '✓' : item.status === 'Error' ? '!' : i+1}</span><button class="remove-btn" data-remove="${i}" aria-label="Remove image from queue" ${busy ? 'disabled' : ''}>×</button></article>`).join('');
 }
 function addFiles(files) {
   const list = [...files].filter(file => file && (file.type.startsWith('image/') || /\.(jpe?g|png|webp|bmp|gif|tiff?)$/i.test(file.name)));
@@ -433,7 +433,7 @@ $('runBtn').addEventListener('click', async () => {
       const item = queue[i]; item.status = 'Processing'; updateQueue();
       $('progressLabel').textContent = `Processing image ${i+1} of ${queue.length}`;
       $('progressPct').textContent = Math.round(i / queue.length * 100) + '%';
-      $('progressBar').style.width = (i / queue.length * 100) + '%';
+      $('progressBar').style.width = (i / queue.length * 100) + '%'; $('progressBar').setAttribute('aria-valuenow', String(Math.round(i / queue.length * 100)));
       try {
         const prepared = await resizeImageFile(item.file, 1600);
         const result = await ocr.read(prepared);
@@ -445,7 +445,7 @@ $('runBtn').addEventListener('click', async () => {
       $('resultMeta').textContent = `${i+1}/${queue.length} images processed`;
       updateQueue();
     }
-    $('progressLabel').textContent = 'Batch complete'; $('progressPct').textContent = '100%'; $('progressBar').style.width = '100%';
+    $('progressLabel').textContent = 'Batch complete'; $('progressPct').textContent = '100%'; $('progressBar').style.width = '100%'; $('progressBar').setAttribute('aria-valuenow', '100');
     setStatus('Batch complete · check extracted text against images');
   } catch (error) {
     setStatus('OCR could not start: ' + error.message);
