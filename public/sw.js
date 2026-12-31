@@ -1,4 +1,4 @@
-const VERSION = 'text-capture-shell-v3';
+const VERSION = 'text-capture-shell-v4';
 const BASE = new URL(self.registration.scope);
 const SHELL = ['','index.html','manifest.webmanifest','icon.svg'].map(path => new URL(path, BASE).href);
 
