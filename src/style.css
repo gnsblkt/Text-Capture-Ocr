@@ -11,10 +11,10 @@
   --sheet: #fffefa;
   --sheet-soft: #f8f6f0;
   --ink: #20231f;
-  --muted: #70736b;
+  --muted: #686b63;
   --line: #dcd9cf;
   --line-strong: #bdb9ad;
-  --accent: #d84b32;
+  --accent: #bd3b28;
   --accent-dark: #ad3524;
   --accent-wash: #f8e9e4;
   --green: #426c57;
@@ -562,7 +562,7 @@ textarea {
   transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
 }
 textarea:focus { border-color: var(--accent); box-shadow: var(--focus-ring); }
-textarea::placeholder { color: #99998f; }
+textarea::placeholder { color: var(--muted); }
 .accuracy-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
 
 .offline-note {
